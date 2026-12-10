@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
 import LoteImageManager from "@/features/lotes/components/LoteImageManager";
+import LotMapAnchorCalibration from "@/features/lotes/components/LotMapAnchorCalibration";
 
 const availabilityLabel = {
   disponible: "Disponible",
@@ -56,6 +57,9 @@ export default function AdminLoteDetail({ loteId, role = "owner" }) {
             onImageChange={setImagePath}
             title={`Plano o croquis del lote ${lote.numero}, manzano ${lote.manzano_codigo}`}
           />
+          <div className="mt-6">
+            <LotMapAnchorCalibration loteNumero={lote.numero} manzanoCodigo={lote.manzano_codigo} />
+          </div>
         </div>
       </article>
     );
@@ -97,6 +101,7 @@ export default function AdminLoteDetail({ loteId, role = "owner" }) {
           onImageChange={setImagePath}
           title={`Plano o croquis del lote ${lote.numero}, manzano ${lote.manzano_codigo}`}
         />
+        <LotMapAnchorCalibration loteNumero={lote.numero} manzanoCodigo={lote.manzano_codigo} />
         <section aria-labelledby="lot-data-heading">
           <div className="mb-4">
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-800">Ficha registral</p>

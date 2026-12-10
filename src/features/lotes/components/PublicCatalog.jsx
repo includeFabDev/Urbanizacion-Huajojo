@@ -22,6 +22,9 @@ export default function PublicCatalog() {
   const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(INITIAL_FILTERS);
   const [items, setItems] = useState([]);
+  const [mapLots, setMapLots] = useState([]);
+  const [mapLotsError, setMapLotsError] = useState("");
+  const [focusRequest, setFocusRequest] = useState(null);
   const [blockCounts, setBlockCounts] = useState({});
   const [countsError, setCountsError] = useState("");
   const [meta, setMeta] = useState({ page: 1, total: 0, total_pages: 0 });
@@ -115,6 +118,29 @@ export default function PublicCatalog() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({
+      page: "1",
+      page_size: "100",
+      order_by: "manzano",
+      order: "asc",
+    });
+    apiRequest(`/api/v1/public/lotes?${params}`)
+      .then((result) => {
+        if (active) {
+          setMapLots(result.data);
+          setMapLotsError("");
+        }
+      })
+      .catch((error) => {
+        if (active) setMapLotsError(error.message);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   function change(field, value) {
     setFilters((current) => ({ ...current, [field]: value }));
   }
@@ -141,6 +167,14 @@ export default function PublicCatalog() {
     load(1, nextApplied);
   }
 
+  function locateLot(lot) {
+    setFocusRequest((current) => ({
+      manzanoCodigo: lot.manzano_codigo,
+      loteNumero: lot.numero,
+      requestId: (current?.requestId ?? 0) + 1,
+    }));
+  }
+
   const activeBlock = manzanos.find((item) => item.id === appliedFilters.manzano_id)?.codigo ?? "Todos";
 
   return (
@@ -164,7 +198,7 @@ export default function PublicCatalog() {
       </header>
 
       <div className="mb-7" id="planos">
-        <UrbanizacionPlanosViewer />
+        <UrbanizacionPlanosViewer focusRequest={focusRequest} lots={mapLots} lotsError={mapLotsError} />
       </div>
 
       <section aria-label="Filtrar lotes disponibles por manzano" className="mb-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -274,6 +308,13 @@ export default function PublicCatalog() {
                   <Link className="inline-flex min-h-10 items-center font-semibold text-emerald-800 underline underline-offset-2 hover:text-emerald-950" href={`/lotes/${lot.id}`}>
                     Ver características y medidas →
                   </Link>
+                  <button
+                    className="inline-flex min-h-10 items-center rounded-lg border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-900 transition hover:bg-emerald-50"
+                    onClick={() => locateLot(lot)}
+                    type="button"
+                  >
+                    Ubicar en el plano
+                  </button>
                   <a
                     aria-label={`Consultar por WhatsApp el lote ${lot.numero} del manzano ${lot.manzano_codigo}`}
                     className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100"
