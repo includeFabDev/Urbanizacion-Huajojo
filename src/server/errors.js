@@ -65,6 +65,27 @@ export function mapSupabaseError(error) {
     if (error.message === "LOT_NOT_AVAILABLE") {
       return new AppError(409, "LOT_NOT_AVAILABLE", "El lote ya no está habilitado y disponible para la venta.");
     }
+    if (error.message === "SALE_DOCUMENT_CANCELED") {
+      return new AppError(409, "SALE_DOCUMENT_CANCELED", "No se pueden adjuntar documentos a una venta cancelada.");
+    }
+    if (error.message === "MINUTA_REQUIRES_SETTLED_SALE") {
+      return new AppError(409, "MINUTA_REQUIRES_SETTLED_SALE", "La minuta requiere que la venta esté totalmente pagada y con saldo cero.");
+    }
+    if (error.message === "MINUTA_SALE_NOT_FOUND") {
+      return new AppError(409, "MINUTA_SALE_NOT_FOUND", "No se puede emitir una minuta sin una venta existente.");
+    }
+    if (error.message === "MINUTA_REQUIRES_APPROVED_PRIVATE_DOCUMENT") {
+      return new AppError(409, "MINUTA_REQUIRES_APPROVED_PRIVATE_DOCUMENT", "Aprueba primero el documento privado de compraventa.");
+    }
+    if (error.message === "DOCUMENT_APPROVED_LOCKED") {
+      return new AppError(409, "DOCUMENT_APPROVED_LOCKED", "Un documento aprobado no se puede modificar ni reemplazar.");
+    }
+    if (error.message === "DOCUMENT_REVIEW_CONFLICT") {
+      return new AppError(409, "DOCUMENT_REVIEW_CONFLICT", "Solo se puede revisar un documento pendiente de revisión.");
+    }
+    if (error.message === "DOCUMENT_STATE_INCONSISTENT") {
+      return new AppError(409, "DOCUMENT_STATE_INCONSISTENT", "La venta tiene varios documentos activos del mismo tipo y requiere revisión.");
+    }
     if (error.message === "PAYMENT_EXCEEDS_BALANCE") {
       return new AppError(409, "PAYMENT_EXCEEDS_BALANCE", "El importe supera el saldo pendiente de la venta.");
     }

@@ -39,7 +39,10 @@ export async function querySale(supabase, id) {
   const result = await getSale(supabase, id);
   throwOnDatabaseError(result.error);
   if (!result.data) throw new AppError(404, "NOT_FOUND", "No se encontró la venta solicitada.");
-  return result.data;
+  return {
+    ...result.data,
+    urbanizacion: result.data.lote?.urbanizacion_datos ?? {},
+  };
 }
 
 export async function registerSale(supabase, input) {

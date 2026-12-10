@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
+import LoteImageDisplay from "@/features/lotes/components/LoteImageDisplay";
+import LoteImageManager from "@/features/lotes/components/LoteImageManager";
 
 const availabilityLabel = {
   disponible: "Disponible",
@@ -12,15 +14,22 @@ const availabilityLabel = {
   sin_confirmar: "Sin confirmar",
 };
 
-export default function AdminLoteDetail({ loteId }) {
+export default function AdminLoteDetail({ loteId, role = "owner" }) {
   const [lote, setLote] = useState(null);
+  const [imagePath, setImagePath] = useState(null);
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
     let active = true;
-    apiRequest(`/api/v1/lotes/${loteId}`)
+    const endpoint = role === "topografo"
+      ? `/api/v1/lotes/planos/${loteId}`
+      : `/api/v1/lotes/${loteId}`;
+    apiRequest(endpoint)
       .then((result) => {
-        if (active) setLote(result.data);
+        if (active) {
+          setLote(result.data);
+          setImagePath(result.data.imagen_path);
+        }
       })
       .catch((error) => {
         if (active) setErrorMessage(error.message);
@@ -28,10 +37,31 @@ export default function AdminLoteDetail({ loteId }) {
     return () => {
       active = false;
     };
-  }, [loteId]);
+  }, [loteId, role]);
 
   if (errorMessage) return <p className="rounded-lg bg-red-50 p-4 text-red-800" role="alert">{errorMessage}</p>;
   if (!lote) return <p className="text-slate-600" role="status">Cargando detalle del lote…</p>;
+
+  if (role === "topografo") {
+    return (
+      <article className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div>
+          <p className="text-sm font-semibold uppercase tracking-wide text-emerald-800">{lote.manzano_codigo}</p>
+          <h1 className="mt-2 text-3xl font-bold text-slate-900">Lote {lote.numero}</h1>
+        </div>
+        <LoteImageDisplay
+          alt={`Plano o croquis del lote ${lote.numero}, manzano ${lote.manzano_codigo}`}
+          imagePath={imagePath}
+        />
+        <LoteImageManager
+          imagePath={imagePath}
+          loteId={loteId}
+          onImageChange={setImagePath}
+          title={`Plano o croquis del lote ${lote.numero}, manzano ${lote.manzano_codigo}`}
+        />
+      </article>
+    );
+  }
 
   const area = lote.superficie_verificada_m2 ?? lote.superficie_estimada_pdf_m2 ?? lote.superficie_m2;
   const price = lote.precio_referencia_total ?? lote.precio_lista;
@@ -47,6 +77,19 @@ export default function AdminLoteDetail({ loteId }) {
         </div>
         <Link className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700" href={`/panel/lotes/${lote.id}/editar`}>Editar lote</Link>
       </div>
+      <section className="mt-8 space-y-4" aria-labelledby="admin-lot-plan-title">
+        <h2 className="text-lg font-semibold text-slate-900" id="admin-lot-plan-title">Plano / Croquis del Lote (UH-12)</h2>
+        <LoteImageDisplay
+          alt={`Plano o croquis del lote ${lote.numero}, manzano ${lote.manzano_codigo}`}
+          imagePath={imagePath}
+        />
+        <LoteImageManager
+          imagePath={imagePath}
+          loteId={loteId}
+          onImageChange={setImagePath}
+          title={`Plano o croquis del lote ${lote.numero}, manzano ${lote.manzano_codigo}`}
+        />
+      </section>
       <dl className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <Data label="Categoría" value={lote.categoria ?? "Sin informar"} />
         <Data label="Superficie actual" value={area == null ? "Sin informar" : `${area} m²`} />

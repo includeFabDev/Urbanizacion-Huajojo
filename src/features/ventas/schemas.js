@@ -47,6 +47,24 @@ export const createSaleSchema = z.object({
   },
 );
 
+const legalUrbanizationText = (max) => z.string().trim().min(1).max(max);
+const legalUrbanizationArea = z.union([
+  z.number(),
+  z.string().regex(/^\d+(?:\.\d{1,2})?$/),
+]).transform(Number).pipe(
+  z.number().finite().positive().max(9999999999.99),
+);
+
+export const updateUrbanizationLegalDataSchema = z.object({
+  propietario_nombre: legalUrbanizationText(160),
+  propietario_ci: legalUrbanizationText(80),
+  superficie_total_m2: legalUrbanizationArea.optional(),
+  ubicacion_legal: legalUrbanizationText(500).optional(),
+  codigo_catastral: legalUrbanizationText(100).optional(),
+  matricula_ddrr: legalUrbanizationText(160).optional(),
+  escritura_publica: legalUrbanizationText(200).optional(),
+}).strict();
+
 export const saleListQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
   page: z.coerce.number().int().min(1).max(1_000_000).default(1),
@@ -60,5 +78,23 @@ export const createPaymentSchema = z.object({
   medio_pago: z.string().trim().min(1).max(80),
   fecha_pago: dateOnly,
 }).strict();
+
+export const saleDocumentTypeSchema = z.enum(["documento_privado", "minuta"]);
+
+export const uploadSaleDocumentSchema = z.object({
+  tipo: saleDocumentTypeSchema,
+  archivo: z.file().mime("application/pdf").max(10 * 1024 * 1024),
+}).strict();
+
+export const reviewSaleDocumentSchema = z.object({
+  estado: z.enum(["aprobado", "observado"]),
+  observaciones: z.string().trim().max(2000).optional(),
+}).strict().refine(
+  (value) => value.estado !== "observado" || Boolean(value.observaciones),
+  {
+    path: ["observaciones"],
+    message: "Indica las observaciones para devolver el documento.",
+  },
+);
 
 export const paymentIdSchema = z.string().uuid();

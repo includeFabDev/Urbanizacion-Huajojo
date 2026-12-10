@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import ReceiptDownload from "@/features/ventas/components/ReceiptDownload";
+import SaleDocuments from "@/features/ventas/components/SaleDocuments";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
 
 const paymentMethods = ["Efectivo", "Transferencia", "Depósito bancario", "Cheque", "Otro"];
@@ -201,6 +202,8 @@ export default function SaleDetail({ saleId }) {
           </>
         )}
       </section>
+
+      <SaleDocuments sale={sale} />
 
       {sale.saldo_pendiente !== "0.00" ? (
         <section className="form-card form-stack">

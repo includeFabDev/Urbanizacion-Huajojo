@@ -29,6 +29,26 @@ export async function getAdminLote(supabase, id) {
   return { data, error };
 }
 
+export async function setLoteImage(supabase, id, imagePath) {
+  const { data, error } = await supabase.rpc("set_lote_imagen", {
+    p_lote_id: id,
+    p_imagen_path: imagePath,
+  });
+  return { data, error };
+}
+
+export async function listLotePlanos(supabase) {
+  const { data, error } = await supabase.rpc("admin_list_lote_planos");
+  return { data, error };
+}
+
+export async function getLotePlano(supabase, id) {
+  const { data, error } = await supabase.rpc("admin_get_lote_plano", {
+    p_lote_id: id,
+  });
+  return { data: data?.[0] ?? null, error };
+}
+
 export async function createLote(supabase, input) {
   const { data, error } = await supabase.rpc("create_lote", { p_input: input });
   return { data, error };
@@ -86,7 +106,7 @@ export async function getPublicLote(supabase, id) {
   const { data, error } = await supabase
     .from("lotes")
     .select(
-      "id,manzano_id,numero,categoria,superficie_m2,superficie_estimada_pdf_m2,superficie_verificada_m2,superficies_procedencia,precio_por_m2,precio_referencia_total,precio_lista,moneda_referencia,moneda,manzano:manzanos!inner(codigo,numero,urbanizacion:urbanizaciones!inner(nombre,ubicacion)),lados:lote_lados(orden,cota_plano_m,longitud_m,longitud_estimada_pdf_m,longitud_procedencia)",
+      "id,manzano_id,numero,categoria,imagen_path,superficie_m2,superficie_estimada_pdf_m2,superficie_verificada_m2,superficies_procedencia,precio_por_m2,precio_referencia_total,precio_lista,moneda_referencia,moneda,manzano:manzanos!inner(codigo,numero,urbanizacion:urbanizaciones!inner(nombre,ubicacion)),lados:lote_lados(orden,cota_plano_m,longitud_m,longitud_estimada_pdf_m,longitud_procedencia)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -98,6 +118,7 @@ export async function getPublicLote(supabase, id) {
       id: data.id,
       numero: data.numero,
       categoria: data.categoria,
+      imagen_path: data.imagen_path,
       manzano: {
         codigo: data.manzano.codigo,
         numero: data.manzano.numero,

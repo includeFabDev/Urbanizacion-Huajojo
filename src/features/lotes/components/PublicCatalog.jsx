@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
+import LoteImageDisplay from "@/features/lotes/components/LoteImageDisplay";
+import UrbanizacionPlanosViewer from "@/features/lotes/components/UrbanizacionPlanosViewer";
 
 const PAGE_SIZE = 12;
 const INITIAL_FILTERS = {
@@ -103,6 +105,10 @@ export default function PublicCatalog() {
         </p>
       </header>
 
+      <div className="mb-7">
+        <UrbanizacionPlanosViewer />
+      </div>
+
       <form className="form-card mb-7 grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-4" onSubmit={submit}>
         <label className="form-label">
           Buscar lote o manzano
@@ -148,7 +154,11 @@ export default function PublicCatalog() {
           const currency = lot.moneda_referencia ?? lot.moneda;
           return (
             <article className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" key={lot.id}>
-              <div className="h-1.5 bg-brand" />
+              <LoteImageDisplay
+                alt={`Imagen o croquis del lote ${lot.numero}, manzano ${lot.manzano_codigo}`}
+                compact
+                imagePath={lot.imagen_path}
+              />
               <div className="p-5">
                 <p className="text-xs font-semibold uppercase tracking-wide text-brand">{lot.urbanizacion_nombre} · {lot.manzano_codigo}</p>
                 <h2 className="mt-2 text-xl font-bold text-slate-900">Lote {lot.numero}</h2>

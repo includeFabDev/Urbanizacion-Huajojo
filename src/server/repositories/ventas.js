@@ -29,7 +29,7 @@ export async function listSales(supabase, query) {
 }
 
 export async function getSale(supabase, id) {
-  const { data, error } = await supabase.rpc("admin_sale_detail", { p_sale_id: id });
+  const { data, error } = await supabase.rpc("admin_sale_detail", { p_venta_id: id });
   return { data, error };
 }
 

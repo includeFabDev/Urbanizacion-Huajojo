@@ -10,10 +10,14 @@ export async function readJsonBody(request) {
 }
 
 export function queryValidationError(issues) {
+  return validationError(issues, "Revisa los filtros enviados.");
+}
+
+export function validationError(issues, message = "Revisa los datos enviados.") {
   return new AppError(
     400,
     "VALIDATION_ERROR",
-    "Revisa los filtros enviados.",
+    message,
     issues.map((issue) => ({
       field: issue.path.join("."),
       message: issue.message,

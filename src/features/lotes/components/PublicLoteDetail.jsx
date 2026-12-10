@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
+import LoteImageDisplay from "@/features/lotes/components/LoteImageDisplay";
 
 export default function PublicLoteDetail({ loteId }) {
   const [lote, setLote] = useState(null);
@@ -51,6 +52,12 @@ export default function PublicLoteDetail({ loteId }) {
         </p>
         <h1 className="mt-2 text-3xl font-bold text-slate-900">Lote {lote.numero}</h1>
         <p className="mt-2 text-slate-600">{lote.urbanizacion.ubicacion}</p>
+        <div className="mt-6 overflow-hidden rounded-xl border border-border-subtle">
+          <LoteImageDisplay
+            alt={`Imagen o croquis del lote ${lote.numero}, manzano ${lote.manzano.codigo}`}
+            imagePath={lote.imagen_path}
+          />
+        </div>
         <dl className="mt-8 grid gap-5 sm:grid-cols-2">
           <Data label="Categoría" value={lote.categoria ?? "Sin informar"} />
           <Data label="Superficie" value={area == null ? "Sin informar" : `${area} m²`} />

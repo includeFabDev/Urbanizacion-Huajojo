@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiRequest } from "@/lib/api/client";
+import LoteImageManager from "@/features/lotes/components/LoteImageManager";
 import {
   createLoteSchema,
   updateLoteFieldsSchema,
@@ -43,6 +44,7 @@ export default function LoteForm({ loteId = null }) {
   const editing = Boolean(loteId);
   const [values, setValues] = useState(emptyValues);
   const [baseline, setBaseline] = useState(null);
+  const [imagePath, setImagePath] = useState(null);
   const [manzanos, setManzanos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
@@ -61,6 +63,7 @@ export default function LoteForm({ loteId = null }) {
         setManzanos(manzanoResponse.data);
         if (loteResponse) {
           const lote = loteResponse.data;
+          setImagePath(lote.imagen_path ?? null);
           const initial = {
             manzano_id: lote.manzano_id,
             numero: String(lote.numero),
@@ -99,6 +102,7 @@ export default function LoteForm({ loteId = null }) {
     };
   }, [editing, loteId]);
 
+  const selectedManzano = manzanos.find((manzano) => manzano.id === values.manzano_id)?.codigo;
   const surfaceLabel = useMemo(
     () => (editing ? "Superficie verificada nueva (m²)" : "Superficie informada (m²)"),
     [editing],
@@ -386,6 +390,15 @@ export default function LoteForm({ loteId = null }) {
         </label>
         </div>
       </fieldset>
+
+      {editing ? (
+        <LoteImageManager
+          imagePath={imagePath}
+          loteId={loteId}
+          onImageChange={setImagePath}
+          title={`Plano o croquis del lote ${values.numero}${selectedManzano ? `, manzano ${selectedManzano}` : ""}`}
+        />
+      ) : null}
 
       {editing ? (
         <section className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">

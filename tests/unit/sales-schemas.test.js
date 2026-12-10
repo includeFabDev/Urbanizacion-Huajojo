@@ -66,4 +66,28 @@ describe("contratos de ventas y pagos", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("acepta importes válidos con dos decimales y rechaza moneda fuera del patrón", () => {
+    const common = {
+      idempotency_key: "fd2e09b5-ade6-44e1-9af0-994a7e2d17e7",
+      monto: "123.45",
+      medio_pago: "Efectivo",
+      fecha_pago: "2026-11-23",
+    };
+    expect(createPaymentSchema.safeParse({ ...common, moneda: "USD" }).success).toBe(true);
+    expect(createPaymentSchema.safeParse({ ...common, moneda: "usd" }).success).toBe(false);
+    expect(createPaymentSchema.safeParse({ ...common, moneda: "US" }).success).toBe(false);
+  });
+
+  it("rechaza importes con más de dos decimales o sin parte positiva", () => {
+    const common = {
+      idempotency_key: "fd2e09b5-ade6-44e1-9af0-994a7e2d17e7",
+      moneda: "USD",
+      medio_pago: "Efectivo",
+      fecha_pago: "2026-11-23",
+    };
+    for (const monto of ["0.00", "12.345", "-1.00", "1000000000000.00"]) {
+      expect(createPaymentSchema.safeParse({ ...common, monto }).success).toBe(false);
+    }
+  });
 });
