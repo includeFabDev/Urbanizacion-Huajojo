@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { apiRequest } from "@/lib/api/client";
+import LoteImageDisplay from "@/features/lotes/components/LoteImageDisplay";
 
 export default function TopografoLotes() {
   const [lots, setLots] = useState([]);
@@ -40,15 +41,31 @@ export default function TopografoLotes() {
       ) : null}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {lots.map((lot) => (
-          <Link
-            className="rounded-xl border border-border-subtle bg-white p-4 shadow-sm transition hover:border-brand"
-            href={`/panel/lotes/${lot.id}`}
-            key={lot.id}
-          >
-            <p className="text-xs font-semibold uppercase tracking-wide text-brand">{lot.manzano_codigo}</p>
-            <p className="mt-1 font-semibold text-slate-900">Lote {lot.numero}</p>
-            <p className="mt-2 text-xs text-slate-600">{lot.imagen_path ? "Plano/croquis cargado" : "Sin plano/croquis individual"}</p>
-          </Link>
+          <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" key={lot.id}>
+            {lot.imagen_path ? (
+              <LoteImageDisplay
+                alt={`Plano o croquis del lote ${lot.numero}, manzano ${lot.manzano_codigo}`}
+                compact
+                imagePath={lot.imagen_path}
+              />
+            ) : (
+              <div className="flex h-44 flex-col items-center justify-center gap-2 bg-slate-50 text-slate-500">
+                <svg aria-hidden="true" className="size-8 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.6" viewBox="0 0 24 24">
+                  <rect height="16" rx="2" width="18" x="3" y="4" />
+                  <path d="m3 15 5-5 4 4 3-3 6 6M8 8h.01" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                <span className="text-xs font-medium">Sin croquis individual</span>
+              </div>
+            )}
+            <div className="p-4">
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-800">{lot.manzano_codigo}</p>
+              <h3 className="mt-1 text-lg font-bold text-slate-950">Lote {lot.numero}</h3>
+              <p className="mt-1 text-xs text-slate-600">{lot.imagen_path ? "Plano/croquis cargado" : "Pendiente de registrar"}</p>
+              <Link className="mt-4 inline-flex min-h-9 items-center font-semibold text-emerald-800 underline underline-offset-2" href={`/panel/lotes/${lot.id}`}>
+                Administrar plano →
+              </Link>
+            </div>
+          </article>
         ))}
       </div>
     </section>

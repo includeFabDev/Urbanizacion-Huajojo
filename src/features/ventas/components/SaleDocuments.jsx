@@ -24,7 +24,7 @@ const cardinalSides = [
   { key: "oeste", label: "Oeste" },
 ];
 
-export default function SaleDocuments({ sale }) {
+export default function SaleDocuments({ sale, onDocumentsChange }) {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -39,6 +39,10 @@ export default function SaleDocuments({ sale }) {
     [sale, documents],
   );
   const endpoint = `/api/v1/ventas/${sale.id}/documentos`;
+
+  useEffect(() => {
+    onDocumentsChange?.(documents);
+  }, [documents, onDocumentsChange]);
 
   const refreshDocuments = useCallback(async () => {
     const result = await apiRequest(endpoint);
@@ -279,13 +283,16 @@ export default function SaleDocuments({ sale }) {
 
   return (
     <section className="space-y-4" aria-labelledby="sale-documents-title">
-      <header>
-        <h2 className="text-xl font-semibold text-slate-900" id="sale-documents-title">
+      <header className="flex items-start gap-3">
+        <SectionIcon kind="document" />
+        <div>
+        <h2 className="text-xl font-semibold text-slate-950" id="sale-documents-title">
           Documentación de la compraventa
         </h2>
         <p className="mt-1 text-sm text-slate-600">
           Plantillas generadas en el navegador; los archivos adjuntos se almacenan de forma privada.
         </p>
+        </div>
       </header>
 
       {error ? <p className="form-alert" role="alert">{error}</p> : null}
@@ -304,9 +311,12 @@ export default function SaleDocuments({ sale }) {
           const signed = document ? signedUrls[document.id] : null;
 
           return (
-            <article className="form-card form-stack" key={value}>
+            <article className="form-card form-stack border-t-4 border-t-emerald-700" key={value}>
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
+                <div className="flex min-w-0 items-center gap-3">
+                  <SectionIcon kind={isMinuta ? "minuta" : "document"} />
+                  <h3 className="text-lg font-semibold text-slate-950">{title}</h3>
+                </div>
                 {document ? <DocumentStatus status={document.estado} /> : null}
               </div>
 
@@ -602,6 +612,19 @@ export default function SaleDocuments({ sale }) {
         })}
       </div>
     </section>
+  );
+}
+
+function SectionIcon({ kind }) {
+  const icon = kind === "minuta"
+    ? <><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5M10 13h5m-5 4h5" /></>
+    : <><rect height="17" rx="2" width="14" x="5" y="3.5" /><path d="M8 8h8M8 12h8m-8 4h5" /></>;
+  return (
+    <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-800">
+      <svg className="size-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7" viewBox="0 0 24 24">
+        {icon}
+      </svg>
+    </span>
   );
 }
 

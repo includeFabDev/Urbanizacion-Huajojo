@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Urbanización Guajojó",
+  title: "Urbanización Huajojó",
   description: "Comercialización y seguimiento de pagos de lotes",
 };
 

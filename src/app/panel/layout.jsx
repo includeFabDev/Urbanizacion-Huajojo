@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import LogoutButton from "@/features/auth/components/LogoutButton";
+import PanelNavigation from "@/features/auth/components/PanelNavigation";
 import { getLotPanelPageAccess } from "@/server/auth/page-access";
 
 export default function PanelLayout({ children }) {
@@ -36,22 +37,23 @@ async function OwnerPanel({ children }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="border-b border-border-subtle bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <Link className="font-bold tracking-tight text-slate-900" href="/panel/lotes">
-            {access.role === "owner" ? "Panel del propietario" : "Panel de topografía"}
+      <header className="sticky top-0 z-40 border-b border-emerald-950/20 bg-[#14532D] text-white shadow-lg shadow-emerald-950/10">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <Link className="flex items-center gap-3 self-start rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white" href="/panel/lotes">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/12 ring-1 ring-white/20">
+              <svg className="size-6" fill="none" viewBox="0 0 24 24">
+                <path d="M3 10.5 12 4l9 6.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 19.5v-9Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.7" />
+                <path d="M9 21v-7h6v7M7 10h.01M17 10h.01" stroke="currentColor" strokeLinecap="round" strokeWidth="1.7" />
+              </svg>
+            </span>
+            <span className="flex flex-col">
+              <span className="text-sm font-bold tracking-tight sm:text-base">Urbanización Huajojó</span>
+              <span className="mt-0.5 w-fit rounded-full bg-white/12 px-2 py-0.5 text-[0.68rem] font-semibold text-emerald-50 ring-1 ring-white/15">
+                {access.role === "owner" ? "Propietario" : "Topógrafo"}
+              </span>
+            </span>
           </Link>
-          <nav aria-label="Navegación del panel" className="flex flex-wrap items-center gap-2 sm:gap-4">
-            <Link className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-soft hover:text-brand" href="/panel/lotes">
-              Lotes
-            </Link>
-            {access.role === "owner" ? (
-              <Link className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-brand-soft hover:text-brand" href="/panel/ventas">
-                Ventas
-              </Link>
-            ) : null}
-            <LogoutButton />
-          </nav>
+          <PanelNavigation role={access.role} />
         </div>
       </header>
       {children}
