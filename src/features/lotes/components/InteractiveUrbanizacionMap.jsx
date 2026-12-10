@@ -16,6 +16,11 @@ import {
   subscribeToLotMapCalibrations,
 } from "@/features/lotes/lot-map-coordinates";
 import { resolveUrbanizacionPlanos } from "@/features/lotes/urbanization-plans";
+import {
+  getMapLayerBlendMode,
+  getMapViewConfiguration,
+  MAP_VIEW_MODES,
+} from "@/features/lotes/map-view-modes";
 import ImageZoomModal from "@/features/lotes/components/ImageZoomModal";
 
 const PLAN_IMAGES = {
@@ -26,19 +31,16 @@ const PLAN_IMAGES = {
 
 const LEVELS = [
   {
-    tipo: "topografico",
-    label: "Nivel 01 · Topográfico y linderos · 3/3",
-    blend: "normal",
-  },
-  {
     tipo: "morfologico",
     label: "Nivel 02 · Morfológico / satelital · 2/3",
-    blend: "normal",
+  },
+  {
+    tipo: "topografico",
+    label: "Nivel 01 · Topográfico y linderos · 3/3",
   },
   {
     tipo: "curvas_nivel",
     label: "Nivel 03 · Curvas de nivel · 1/3",
-    blend: "multiply",
   },
 ];
 
@@ -105,6 +107,7 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
   const [isDragging, setIsDragging] = useState(false);
   const [visibility, setVisibility] = useState(INITIAL_VISIBILITY);
   const [opacity, setOpacity] = useState(INITIAL_OPACITY);
+  const [viewMode, setViewMode] = useState("topografico");
   const [activeType, setActiveType] = useState("topografico");
   const [selectedBlock, setSelectedBlock] = useState("M-A");
   const [selectedNumber, setSelectedNumber] = useState("");
@@ -164,7 +167,7 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
   const focusAnchor = useCallback((lot) => {
     const viewport = viewportRef.current;
     if (!viewport || !lot) return;
-    const targetZoom = 2.5;
+    const targetZoom = 2.6;
     const bounds = viewport.getBoundingClientRect();
     setSelectedBlock(lot.manzanoCodigo);
     setSelectedNumber(String(lot.loteNumero));
@@ -185,11 +188,21 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
   }, [anchors, focusAnchor, focusRequest]);
 
   function setLevelVisible(level, checked) {
+    setViewMode("personalizada");
     setVisibility((current) => ({ ...current, [level]: checked }));
   }
 
   function updateOpacity(level, value) {
+    setViewMode("personalizada");
     setOpacity((current) => ({ ...current, [level]: Number(value) / 100 }));
+  }
+
+  function activateViewMode(mode) {
+    const configuration = getMapViewConfiguration(mode);
+    setViewMode(mode);
+    setActiveType(configuration.activeType);
+    setVisibility(configuration.visibility);
+    setOpacity(configuration.opacity);
   }
 
   function focusSelectedLot() {
@@ -355,25 +368,20 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
       </div>
       {interactionMessage ? <p className="mt-2 text-sm text-amber-800" role="status">{interactionMessage}</p> : null}
 
-      <div aria-label="Seleccionar lámina activa" className="mt-4 flex gap-2 overflow-x-auto pb-1" role="tablist">
-        {plans.map((plan) => (
+      <div aria-label="Modos de visualización" className="mt-4 flex gap-2 overflow-x-auto pb-1" role="group">
+        {MAP_VIEW_MODES.map((mode) => (
           <button
-            aria-selected={activeType === plan.tipo}
-            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold ${
-              activeType === plan.tipo
-                ? "bg-emerald-900 text-white"
-                : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+            aria-pressed={viewMode === mode.tipo}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+              viewMode === mode.tipo
+                ? "bg-emerald-900 text-white shadow-sm"
+                : "border border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-950"
             }`}
-            key={plan.tipo}
-            onClick={() => setActiveType(plan.tipo)}
-            role="tab"
+            key={mode.tipo}
+            onClick={() => activateViewMode(mode.tipo)}
             type="button"
           >
-            {plan.tipo === "topografico"
-              ? "Topográfico · 3/3"
-              : plan.tipo === "morfologico"
-                ? "Morfológico · 2/3"
-                : "Curvas de nivel · 1/3"}
+            {mode.label}
           </button>
         ))}
       </div>
@@ -382,7 +390,7 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
         <div className="min-w-0">
           <div
             aria-label="Mapa interactivo. Usa la rueda para acercar, los controles para cambiar el zoom y arrastra para desplazarte."
-            className={`relative mx-auto max-w-5xl touch-none overflow-hidden rounded-xl border border-slate-300 bg-slate-950 ${zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"}`}
+            className={`relative isolate mx-auto max-w-5xl touch-none overflow-hidden rounded-xl border border-slate-600 bg-slate-900 shadow-[inset_0_0_36px_rgba(2,6,23,0.72),0_16px_34px_rgba(15,23,42,0.28)] ${zoom > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-crosshair"}`}
             onPointerCancel={stopPan}
             onPointerDown={startPan}
             onPointerLeave={() => setPointerLocation(null)}
@@ -401,7 +409,7 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
               style={{
                 transform: `translate3d(${offset.x}px, ${offset.y}px, 0) scale(${zoom})`,
                 transformOrigin: "0 0",
-                transition: isDragging ? "none" : "transform 450ms ease",
+                transition: isDragging ? "none" : "transform 520ms cubic-bezier(0.22, 1, 0.36, 1)",
               }}
             >
               {LEVELS.map((level) => {
@@ -416,7 +424,7 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
                     priority={level.tipo === "topografico"}
                     src={imageUrlForPlan(plan)}
                     style={{
-                      mixBlendMode: level.blend,
+                      mixBlendMode: getMapLayerBlendMode(level.tipo, visibility),
                       objectFit: "fill",
                       opacity: visibility[level.tipo] ? opacity[level.tipo] : 0,
                       pointerEvents: "none",
@@ -430,45 +438,84 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
                 <div aria-label="Lotes disponibles en el catálogo" className="absolute inset-0">
                   {anchors.map((lot) => {
                     const selected = selectedLot?.calibrationKey === lot.calibrationKey;
+                    const showLabel = zoom >= 1.6 || selected;
                     return (
                       <button
                         aria-label={`Ubicar ${lot.manzanoCodigo}, lote ${lot.loteNumero}`}
-                        className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-sm transition hover:z-10 hover:scale-150 ${
+                        aria-pressed={selected}
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 border-2 border-white shadow-sm transition duration-200 hover:z-10 hover:scale-125 focus-visible:z-20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white ${
                           availabilityClasses(lot)
-                        } ${selected ? "z-10 ring-4 ring-white ring-offset-2 ring-offset-amber-500 motion-safe:animate-pulse" : ""} ${
-                          lot.needsCalibration ? "border-dashed" : ""
+                        } ${showLabel ? "rounded-md px-1 text-[10px] font-black leading-none" : "rounded-full"} ${
+                          selected ? "z-10 ring-[3px] ring-amber-300 ring-offset-2 ring-offset-slate-900 shadow-[0_0_18px_rgba(251,191,36,0.95)] motion-safe:animate-pulse" : ""
                         }`}
                         key={lot.calibrationKey}
                         onClick={(event) => {
                           event.stopPropagation();
-                          setSelectedLot(lot);
+                          focusAnchor(lot);
                         }}
                         onPointerDown={(event) => event.stopPropagation()}
                         style={{
-                          height: `max(${lot.h}%, 1rem)`,
+                          height: showLabel ? "1.5rem" : `max(${lot.h}%, 1rem)`,
                           left: `${lot.x}%`,
-                          width: `max(${lot.w}%, 1rem)`,
+                          minWidth: showLabel ? "1.5rem" : undefined,
+                          paddingInline: showLabel ? "0.25rem" : "0",
+                          width: showLabel ? "auto" : `max(${lot.w}%, 1rem)`,
                           top: `${lot.y}%`,
                         }}
                         title={`${lot.manzanoCodigo} · Lote ${lot.loteNumero}${lot.needsCalibration ? " · ancla por calibrar" : ""}`}
                         type="button"
-                      />
+                      >
+                        {showLabel ? lot.loteNumero : null}
+                      </button>
                     );
                   })}
                 </div>
               ) : null}
             </div>
+
+            <div aria-label="Controles de zoom del mapa" className="absolute left-3 top-3 z-20 flex items-center gap-1 rounded-xl border border-white/15 bg-slate-950/90 p-1.5 text-white shadow-xl backdrop-blur-sm" onPointerDown={(event) => event.stopPropagation()} role="group">
+              <button aria-label="Alejar mapa" className="rounded-lg border border-white/20 px-3 py-1.5 text-lg font-bold text-white transition hover:bg-white/15" onClick={() => zoomTo(zoom - 0.25)} type="button">−</button>
+              <output aria-live="polite" className="min-w-14 text-center text-sm font-bold tabular-nums text-white">{Math.round(zoom * 100)}%</output>
+              <button aria-label="Acercar mapa" className="rounded-lg border border-white/20 px-3 py-1.5 text-lg font-bold text-white transition hover:bg-white/15" onClick={() => zoomTo(zoom + 0.25)} type="button">+</button>
+              <button className="rounded-lg border border-white/20 px-3 py-2 text-xs font-semibold text-white transition hover:bg-white/15" onClick={fitView} type="button">Encuadre</button>
+            </div>
+
+            {selectedLot ? (
+              <section
+                aria-labelledby="map-feature-heading"
+                className="absolute bottom-3 right-3 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-xl border border-emerald-200/80 bg-white/95 p-3.5 text-slate-950 shadow-2xl backdrop-blur-sm"
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <p className="text-[10px] font-bold uppercase tracking-wide text-emerald-800">Propiedades del elemento</p>
+                <h3 className="mt-0.5 text-base font-bold" id="map-feature-heading">
+                  {selectedLot.manzanoCodigo} · Lote {selectedLot.loteNumero}
+                </h3>
+                <dl className="mt-2 space-y-1.5 text-xs">
+                  <MapProperty label="Superficie" value={selectedLot.superficie_verificada_m2 ?? selectedLot.superficie_estimada_pdf_m2 ?? selectedLot.superficie_m2} unit="m²" />
+                  <MapProperty label="Categoría" value={selectedLot.categoria} />
+                  <MapProperty label="Estado" value={lotAvailabilityLabel(selectedLot)} />
+                  <MapProperty label="Precio" value={lotPrice(selectedLot)} />
+                </dl>
+                {selectedLot.needsCalibration ? (
+                  <p className="mt-2 text-[10px] leading-4 text-amber-900">
+                    Ancla referencial sin correspondencia catastral verificada.
+                  </p>
+                ) : null}
+                <div className="mt-3 flex gap-2">
+                  <Link className="btn-primary min-h-9 flex-1 justify-center px-2 py-1.5 text-[11px]" href={`/lotes/${selectedLot.id}`}>
+                    Ver detalle y cuotas
+                  </Link>
+                  <a className="btn-secondary min-h-9 flex-1 justify-center px-2 py-1.5 text-xs" href={whatsappUrl(selectedLot)} rel="noreferrer" target="_blank">
+                    WhatsApp
+                  </a>
+                </div>
+              </section>
+            ) : null}
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div aria-label="Controles de vista" className="flex items-center gap-2" role="group">
-              <button aria-label="Alejar mapa" className="btn-secondary min-w-10 px-3" onClick={() => zoomTo(zoom - 0.25)} type="button">−</button>
-              <output aria-live="polite" className="min-w-14 text-center text-sm font-bold tabular-nums">{Math.round(zoom * 100)}%</output>
-              <button aria-label="Acercar mapa" className="btn-secondary min-w-10 px-3" onClick={() => zoomTo(zoom + 0.25)} type="button">+</button>
-              <button className="btn-secondary text-sm" onClick={fitView} type="button">Encuadre general</button>
-            </div>
-            <div aria-live="polite" className="text-xs text-slate-600">
-              Puntero: {pointerLocation ? `X ${pointerLocation.x}% · Y ${pointerLocation.y}%` : "—"}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+            <div aria-live="polite" className="text-xs font-medium text-slate-700">
+              Zoom {Math.round(zoom * 100)}% · Puntero: {pointerLocation ? `X ${pointerLocation.x}% · Y ${pointerLocation.y}%` : "—"}
               <span className="mx-2 text-slate-300">|</span>
               {activeLevelCount} niveles activos
             </div>
@@ -493,7 +540,7 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
                   <label className="mt-2 block pl-5 text-xs text-slate-600">
                     Opacidad · {Math.round(opacity[level.tipo] * 100)}%
                     <input
-                      aria-label={`Opacidad del nivel ${index + 1}`}
+                      aria-label={`Opacidad del ${level.label}`}
                       className="mt-1 block w-full accent-emerald-800"
                       max="100"
                       min="0"
@@ -546,37 +593,11 @@ export default function InteractiveUrbanizacionMap({ lots = [], focusRequest = n
             ) : null}
           </section>
 
-          {selectedLot ? (
-            <section aria-labelledby="map-feature-heading" className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-800">Propiedades del elemento</p>
-              <h3 className="mt-1 text-lg font-bold text-slate-950" id="map-feature-heading">
-                {selectedLot.manzanoCodigo} · Lote {selectedLot.loteNumero}
-              </h3>
-              <dl className="mt-3 space-y-2 text-sm">
-                <MapProperty label="Superficie" value={selectedLot.superficie_verificada_m2 ?? selectedLot.superficie_estimada_pdf_m2 ?? selectedLot.superficie_m2} unit="m²" />
-                <MapProperty label="Categoría" value={selectedLot.categoria} />
-                <MapProperty label="Estado publicado" value={lotAvailabilityLabel(selectedLot)} />
-                <MapProperty label="Precio de referencia" value={lotPrice(selectedLot)} />
-              </dl>
-              {selectedLot.needsCalibration ? (
-                <p className="mt-3 text-xs leading-5 text-amber-900">
-                  Ancla referencial sin correspondencia catastral verificada.
-                </p>
-              ) : null}
-              <div className="mt-4 grid gap-2">
-                <Link className="btn-primary justify-center text-sm" href={`/lotes/${selectedLot.id}`}>
-                  Ver detalle y cuotas
-                </Link>
-                <a className="btn-secondary justify-center text-sm" href={whatsappUrl(selectedLot)} rel="noreferrer" target="_blank">
-                  Consultar por WhatsApp
-                </a>
-              </div>
-            </section>
-          ) : (
-            <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs leading-5 text-slate-600">
-              Selecciona un marcador del plano para ver los datos del lote.
-            </p>
-          )}
+          <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs leading-5 text-slate-600">
+            {selectedLot
+              ? "La ficha del lote seleccionado está fijada sobre el lienzo."
+              : "Selecciona un marcador del plano para abrir su ficha flotante."}
+          </p>
         </aside>
       </div>
 
