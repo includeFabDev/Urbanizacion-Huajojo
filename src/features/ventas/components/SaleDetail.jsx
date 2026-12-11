@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import ReceiptDownload from "@/features/ventas/components/ReceiptDownload";
 import SaleDocuments from "@/features/ventas/components/SaleDocuments";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
+import { getDefaultPaymentAmount, getSaleInstallmentSummary } from "@/features/ventas/financing";
 
 const paymentMethods = ["Efectivo", "Transferencia", "Depósito bancario", "Cheque", "Otro"];
 const today = () => new Date().toISOString().slice(0, 10);
@@ -32,7 +33,11 @@ export default function SaleDetail({ saleId }) {
       .then((result) => {
         if (!active) return;
         setSale(result.data);
-        setPayment((current) => ({ ...current, moneda: result.data.moneda }));
+        setPayment((current) => ({
+          ...current,
+          moneda: result.data.moneda,
+          monto: current.monto || getDefaultPaymentAmount(result.data),
+        }));
       })
       .catch((caught) => {
         if (active) setError(caught instanceof ApiClientError ? caught.message : "No se pudo cargar la venta.");
@@ -100,7 +105,12 @@ export default function SaleDetail({ saleId }) {
       });
       window.sessionStorage.removeItem(storageKey(saleId));
       setPendingAttempt(null);
-      setPayment((current) => ({ ...current, monto: "", medio_pago: "", fecha_pago: today() }));
+      setPayment((current) => ({
+        ...current,
+        monto: getDefaultPaymentAmount(result.data.sale),
+        medio_pago: "",
+        fecha_pago: today(),
+      }));
       setReview(false);
       setNotice(`Pago confirmado. Recibo ${result.data.recibo.numero} disponible.`);
       setSale(result.data.sale);
@@ -127,6 +137,7 @@ export default function SaleDetail({ saleId }) {
   if (!sale) return <p className="rounded-lg bg-red-50 p-3 text-red-800" role="alert">{error || "No se encontró la venta."}</p>;
 
   const paidProgress = paymentProgress(sale.total_pagado, sale.precio_final);
+  const installmentSummary = getSaleInstallmentSummary(sale);
   const privateDocumentApproved = saleDocuments.some(
     (document) => document.tipo === "documento_privado" && document.estado === "aprobado",
   );
@@ -176,6 +187,35 @@ export default function SaleDetail({ saleId }) {
         <Metric label="Saldo pendiente" value={`${sale.saldo_pendiente} ${sale.moneda}`} emphasis />
         <Metric label="Fecha / modalidad" value={`${new Date(sale.fecha_venta).toLocaleDateString()} · ${sale.tipo}`} />
       </div>
+      {installmentSummary ? (
+        <section aria-label="Acuerdo de financiamiento" className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm sm:p-6">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.14em] text-emerald-800">Plan de financiamiento</p>
+              <h2 className="mt-1 text-lg font-bold text-slate-950">Acuerdo de cuotas fijas</h2>
+            </div>
+            <p className="text-xs text-slate-600">
+              Saldo financiado inicial: {installmentSummary.saldoFinanciar} {sale.moneda}
+            </p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <Metric label="Cuota inicial" value={`${installmentSummary.cuotaInicial} ${sale.moneda}`} />
+            <Metric
+              label="Plazo acordado"
+              value={`${installmentSummary.plazoAnios} ${installmentSummary.plazoAnios === 1 ? "año" : "años"}`}
+            />
+            <Metric
+              label="Cuotas pagadas"
+              value={`${installmentSummary.cuotasPagadas} / ${installmentSummary.totalCuotas}`}
+            />
+            <Metric
+              emphasis
+              label="Cuota mensual acordada"
+              value={`${installmentSummary.montoCuotaMensual} ${sale.moneda}`}
+            />
+          </div>
+        </section>
+      ) : null}
       <section aria-label="Progreso de pago" className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -236,7 +276,7 @@ export default function SaleDetail({ saleId }) {
       <section className="space-y-3">
         <h2 className="text-xl font-semibold text-slate-900">Historial de pagos</h2>
         {sale.pagos.length === 0 ? (
-          <p className="rounded-xl border border-slate-200 bg-white p-5 text-slate-600">Esta venta aún no tiene pagos registrados. No se generó un pago inicial al crearla.</p>
+          <p className="rounded-xl border border-slate-200 bg-white p-5 text-slate-600">Esta venta aún no tiene pagos registrados.</p>
         ) : (
           <>
           <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white lg:block">
@@ -248,7 +288,10 @@ export default function SaleDetail({ saleId }) {
                 {sale.pagos.map((item) => (
                   <tr key={item.id}>
                     <td className="px-4 py-3">{new Date(item.fecha_pago).toLocaleDateString()}</td>
-                    <td className="px-4 py-3 font-mono">{item.numero_recibo}</td>
+                    <td className="px-4 py-3">
+                      <span className="font-mono">{item.numero_recibo}</span>
+                      {item.concepto ? <p className="mt-0.5 text-xs text-slate-500">{item.concepto}</p> : null}
+                    </td>
                     <td className="px-4 py-3">{item.monto} {item.moneda}</td>
                     <td className="px-4 py-3">{item.medio_pago}</td>
                     <td className="px-4 py-3">{item.estado === "valido" ? "Válido" : "Anulado"}</td>
@@ -274,6 +317,7 @@ export default function SaleDetail({ saleId }) {
                   <Data label="Fecha" value={new Date(item.fecha_pago).toLocaleDateString()} />
                   <Data label="Importe" value={`${item.monto} ${item.moneda}`} />
                   <Data label="Medio de pago" value={item.medio_pago} />
+                  {item.concepto ? <Data label="Concepto" value={item.concepto} /> : null}
                 </dl>
                 <div className="mt-3">
                   <ReceiptDownload paymentId={item.id} />
@@ -313,7 +357,11 @@ export default function SaleDetail({ saleId }) {
                 required
                 value={payment.monto}
               />
-              <span className="field-help" id="payment-amount-help">El importe no puede superar el saldo pendiente.</span>
+              <span className="field-help" id="payment-amount-help">
+                {installmentSummary
+                  ? `Cuota mensual acordada: ${installmentSummary.montoCuotaMensual} ${sale.moneda}. Puedes mantenerla o registrar un adelanto mayor sin superar el saldo pendiente.`
+                  : "El importe no puede superar el saldo pendiente."}
+              </span>
             </label>
             <label className="form-label">
               Fecha de recepción <span className="required-mark" aria-hidden="true">*</span><span className="sr-only"> obligatorio</span>

@@ -98,6 +98,15 @@ export function mapSupabaseError(error) {
     if (error.message === "SALE_PAYMENT_DATA_INCONSISTENT" || error.message === "SALE_BALANCE_INCONSISTENT") {
       return new AppError(409, "SALE_DATA_INCONSISTENT", "Los datos de pago de la venta requieren revisión.");
     }
+    if (error.message === "FINANCING_INITIAL_PAYMENT_INVALID") {
+      return new AppError(422, "INVALID_INPUT", "La cuota inicial debe ser mayor o igual a 0 y menor que el precio final.");
+    }
+    if (error.message === "FINANCING_TERM_INVALID") {
+      return new AppError(422, "INVALID_INPUT", "El plazo debe ser un número entero de años válido (mínimo 1).");
+    }
+    if (error.message === "FINANCING_PLAN_INVALID") {
+      return new AppError(422, "INVALID_INPUT", "La cuota mensual calculada debe ser mayor que cero.");
+    }
   }
   return null;
 }

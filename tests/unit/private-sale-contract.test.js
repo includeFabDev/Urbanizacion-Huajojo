@@ -148,4 +148,18 @@ describe("plantilla de documento privado de venta", () => {
     );
     expect(result.clauses[3].text).toContain("AL NORTE con No especificado, con un frente de No especificada mt.");
   });
+
+  it("precarga automáticamente el plan de financiamiento desde las columnas de la venta", () => {
+    const financedSale = makeSale({
+      tipo: "cuotas",
+      cuota_inicial: "0.00",
+      plazo_anios: 5,
+      total_cuotas: 60,
+      monto_cuota_mensual: "833.33",
+    });
+    const values = getPrivateSaleContractDefaults(financedSale, new Date("2026-12-10T12:00:00Z"));
+    expect(values.cuota_inicial).toBe("0.00");
+    expect(values.cantidad_cuotas).toBe("60");
+    expect(values.monto_cuota).toBe("833.33");
+  });
 });

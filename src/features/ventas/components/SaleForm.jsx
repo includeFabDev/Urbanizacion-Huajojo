@@ -4,6 +4,13 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ApiClientError, apiRequest } from "@/lib/api/client";
+import {
+  calculateFinancingPlan,
+  FINANCING_YEAR_PRESETS,
+  MAX_FINANCING_YEARS,
+  MIN_FINANCING_YEARS,
+  parseMoneyToCents,
+} from "@/features/ventas/financing";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -28,6 +35,8 @@ export default function SaleForm() {
     moneda: "USD",
     forma_pago: "",
     fecha_venta: today(),
+    cuota_inicial: "0",
+    plazo_anios: "5",
   });
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
@@ -53,6 +62,27 @@ export default function SaleForm() {
     () => lots.find((lot) => lot.id === sale.lote_id),
     [lots, sale.lote_id],
   );
+  const financingPlan = useMemo(
+    () => (sale.tipo === "cuotas" ? calculateFinancingPlan(sale) : null),
+    [sale],
+  );
+  const financingError = useMemo(() => {
+    if (sale.tipo !== "cuotas" || financingPlan) return "";
+    const priceCents = parseMoneyToCents(sale.precio_final);
+    if (priceCents == null || priceCents <= 0) {
+      return "Ingresa un precio final válido para calcular el plan de cuotas.";
+    }
+    const rawInitial = sale.cuota_inicial.trim() || "0";
+    const initialCents = parseMoneyToCents(rawInitial);
+    if (initialCents == null || initialCents < 0 || initialCents >= priceCents) {
+      return "La cuota inicial debe ser mayor o igual a 0 y menor que el precio final.";
+    }
+    const parsedYears = Number(sale.plazo_anios.trim());
+    if (!Number.isInteger(parsedYears) || parsedYears < MIN_FINANCING_YEARS || parsedYears > MAX_FINANCING_YEARS) {
+      return `Ingresa un plazo entero entre ${MIN_FINANCING_YEARS} y ${MAX_FINANCING_YEARS} años.`;
+    }
+    return "El saldo a financiar dividido entre las cuotas debe ser mayor a cero.";
+  }, [financingPlan, sale]);
 
   async function searchCustomers(event) {
     event.preventDefault();
@@ -77,6 +107,10 @@ export default function SaleForm() {
 
   function reviewSale(event) {
     event.preventDefault();
+    if (sale.tipo === "cuotas" && !financingPlan) {
+      setError(financingError || "Revisa los datos del plan de financiamiento.");
+      return;
+    }
     setError("");
     setReview(true);
   }
@@ -85,13 +119,24 @@ export default function SaleForm() {
     setPending(true);
     setError("");
     try {
-      const input = {
-        ...sale,
+      const payload = {
+        lote_id: sale.lote_id,
+        tipo: sale.tipo,
+        precio_final: sale.precio_final.trim(),
+        moneda: sale.moneda,
+        forma_pago: sale.forma_pago,
+        fecha_venta: sale.fecha_venta,
+        ...(sale.tipo === "cuotas"
+          ? {
+              cuota_inicial: sale.cuota_inicial.trim() || "0",
+              plazo_anios: Number(sale.plazo_anios),
+            }
+          : {}),
         ...(registerCustomer ? { cliente: customer } : { cliente_id: selectedCustomer?.id }),
       };
       const result = await apiRequest("/api/v1/ventas", {
         method: "POST",
-        body: JSON.stringify(input),
+        body: JSON.stringify(payload),
       });
       router.push(`/panel/ventas/${result.data.id}`);
     } catch (caught) {
@@ -111,7 +156,7 @@ export default function SaleForm() {
         <p className="text-xs font-bold uppercase tracking-[0.16em] text-brand">UH-7 · Nueva operación</p>
         <h1 className="mt-1 text-3xl font-bold text-slate-900">Registrar venta</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-          La venta no registra un pago. Registra cada importe solo después de confirmar su recepción.
+          Para ventas a cuotas con cuota inicial mayor a cero se registra automáticamente ese primer pago con su recibo; los pagos posteriores se registran al confirmarse.
         </p>
       </header>
 
@@ -240,15 +285,116 @@ export default function SaleForm() {
           </div>
         </section>
         {sale.tipo === "cuotas" ? (
-          <p className="form-alert" data-tone="info">
-            No se generan cuotas, intereses ni multas automáticamente. Registra pagos solo cuando se reciban.
-          </p>
+          <section className="form-section space-y-4 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 sm:p-5">
+            <div>
+              <h2 className="form-section-title">Plan de financiamiento fijo</h2>
+              <p className="mt-1 text-xs text-slate-600">
+                Calcula cuotas mensuales iguales dividiendo el saldo financiado entre la cantidad total de meses ({sale.moneda}).
+              </p>
+            </div>
+            <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+              <label className="form-label" htmlFor="sale-initial-payment">
+                Cuota inicial ({sale.moneda}) <span className="required-mark" aria-hidden="true">*</span><span className="sr-only"> obligatorio</span>
+                <input
+                  className="form-control"
+                  aria-describedby="sale-initial-help"
+                  id="sale-initial-payment"
+                  inputMode="decimal"
+                  onChange={(event) => updateSale("cuota_inicial", event.target.value)}
+                  required
+                  value={sale.cuota_inicial}
+                />
+                <span className="field-help" id="sale-initial-help">
+                  Ingresa 0 si no hay pago inicial; si es mayor a 0 se registrará su recibo al confirmar.
+                </span>
+              </label>
+              <label className="form-label" htmlFor="sale-term-years">
+                Plazo (en años) <span className="required-mark" aria-hidden="true">*</span><span className="sr-only"> obligatorio</span>
+                <input
+                  className="form-control"
+                  aria-describedby="sale-term-help"
+                  id="sale-term-years"
+                  max={MAX_FINANCING_YEARS}
+                  min={MIN_FINANCING_YEARS}
+                  onChange={(event) => updateSale("plazo_anios", event.target.value)}
+                  required
+                  step="1"
+                  type="number"
+                  value={sale.plazo_anios}
+                />
+                <span className="field-help" id="sale-term-help">
+                  Elige una opción rápida o ingresa cualquier entero de 1 a {MAX_FINANCING_YEARS} años:
+                </span>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {FINANCING_YEAR_PRESETS.map((years) => {
+                    const active = Number(sale.plazo_anios) === years;
+                    return (
+                      <button
+                        aria-pressed={active}
+                        className={`min-h-8 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          active
+                            ? "border-brand bg-brand text-white"
+                            : "border-slate-300 bg-white text-slate-700 hover:border-brand/50"
+                        }`}
+                        key={years}
+                        onClick={() => updateSale("plazo_anios", String(years))}
+                        type="button"
+                      >
+                        {years} {years === 1 ? "año" : "años"}
+                      </button>
+                    );
+                  })}
+                </div>
+              </label>
+            </div>
+
+            {financingPlan ? (
+              <div
+                aria-label="Resumen del plan de financiamiento"
+                className="rounded-xl border border-emerald-200 bg-white p-4 shadow-sm"
+                role="region"
+              >
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Saldo a financiar</p>
+                    <p className="mt-1 text-lg font-bold text-slate-950 tabular-nums">
+                      {financingPlan.saldo_financiar} {sale.moneda}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Total de meses</p>
+                    <p className="mt-1 text-lg font-bold text-slate-950 tabular-nums">
+                      {financingPlan.total_cuotas} cuotas ({financingPlan.plazo_anios} {financingPlan.plazo_anios === 1 ? "año" : "años"})
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-emerald-50 p-2.5 sm:p-3">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">Cuota mensual fija calculada</p>
+                    <p className="mt-1 text-xl font-bold text-emerald-950 tabular-nums">
+                      {financingPlan.monto_cuota_mensual} {sale.moneda}
+                    </p>
+                  </div>
+                </div>
+                {financingPlan.ajuste_ultima_cuota ? (
+                  <p className="mt-3 text-xs text-slate-600">
+                    Por redondeo a dos decimales, la última cuota ({financingPlan.total_cuotas}/{financingPlan.total_cuotas}) tendrá ajuste de centavos a{" "}
+                    <strong className="font-semibold text-slate-900">
+                      {financingPlan.ultima_cuota_estimada} {sale.moneda}
+                    </strong>.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <p className="form-alert" data-tone="warning">
+                {financingError}
+              </p>
+            )}
+          </section>
         ) : null}
 
         {!review ? (
           <button
             className="btn-primary sm:justify-self-start"
-            disabled={!lots.length || (!registerCustomer && !selectedCustomer)}
+            disabled={!lots.length || (!registerCustomer && !selectedCustomer) || (sale.tipo === "cuotas" && !financingPlan)}
             type="submit"
           >
             Revisar venta
@@ -263,8 +409,20 @@ export default function SaleForm() {
               <Summary label="Modalidad" value={sale.tipo === "cuotas" ? "A cuotas" : "Contado"} />
               <Summary label="Forma de pago" value={sale.forma_pago} />
               <Summary label="Fecha" value={sale.fecha_venta} />
+              {sale.tipo === "cuotas" && financingPlan ? (
+                <>
+                  <Summary label="Cuota inicial" value={`${financingPlan.cuota_inicial} ${sale.moneda}`} />
+                  <Summary label="Plazo" value={`${financingPlan.plazo_anios} ${financingPlan.plazo_anios === 1 ? "año" : "años"} (${financingPlan.total_cuotas} cuotas)`} />
+                  <Summary label="Saldo a financiar" value={`${financingPlan.saldo_financiar} ${sale.moneda}`} />
+                  <Summary label="Cuota mensual fija" value={`${financingPlan.monto_cuota_mensual} ${sale.moneda}`} />
+                </>
+              ) : null}
             </dl>
-            <p className="text-sm text-slate-700">No se registrará ningún pago ni recibo con esta operación.</p>
+            <p className="text-sm text-slate-700">
+              {sale.tipo === "cuotas" && parseMoneyToCents(financingPlan?.cuota_inicial) > 0
+                ? `Se registrará automáticamente el pago inicial de ${financingPlan.cuota_inicial} ${sale.moneda} (concepto «Cuota inicial») con su recibo.`
+                : "No se registrará ningún pago ni recibo con esta operación."}
+            </p>
             <div className="form-actions">
               <button className="btn-primary" disabled={pending} onClick={confirmSale} type="button">
                 {pending ? "Registrando…" : "Confirmar y registrar venta"}

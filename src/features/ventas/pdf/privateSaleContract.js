@@ -23,9 +23,9 @@ export function getPrivateSaleContractDefaults(sale, date = new Date()) {
     comprador_tratamiento: "",
     fecha_documento: dateText,
     tipo_cambio_bob: sale.tipo_cambio_bob || "6.96",
-    cuota_inicial: sale.cuota_inicial || "",
-    cantidad_cuotas: sale.cantidad_cuotas ? String(sale.cantidad_cuotas) : "",
-    monto_cuota: sale.monto_cuota || "",
+    cuota_inicial: contractNumericField(sale.cuota_inicial),
+    cantidad_cuotas: contractNumericField(sale.total_cuotas ?? sale.cantidad_cuotas),
+    monto_cuota: contractNumericField(sale.monto_cuota_mensual ?? sale.monto_cuota),
     colindancias: Object.fromEntries(cardinalDirections.map(({ key }) => [
       key,
       {
@@ -201,4 +201,8 @@ function normalizeDirection(value) {
     .replace(/^al\s+/, "")
     .trim();
   return cardinalDirections.find(({ labels }) => labels.includes(normalized))?.key || null;
+}
+
+function contractNumericField(value) {
+  return value != null && value !== "" ? String(value) : "";
 }

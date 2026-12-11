@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  calculateFinancingPlan,
+  MAX_FINANCING_YEARS,
+  MIN_FINANCING_YEARS,
+  parseMoneyToCents,
+} from "./financing.js";
 
 const moneyPattern = /^(?:0|[1-9]\d{0,11})(?:\.\d{1,2})?$/;
 const moneyString = z.string().regex(moneyPattern, "Usa un importe con hasta dos decimales.");
@@ -30,6 +36,16 @@ export const customerQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 }).strict();
 
+const financingYears = z.union([
+  z.number().int(),
+  z.string().trim().regex(/^\d+$/, "Ingresa un plazo en años entero válido."),
+]).transform(Number).pipe(
+  z.number()
+    .int()
+    .min(MIN_FINANCING_YEARS, "El plazo mínimo es 1 año.")
+    .max(MAX_FINANCING_YEARS, `El plazo máximo es ${MAX_FINANCING_YEARS} años.`),
+);
+
 export const createSaleSchema = z.object({
   lote_id: z.string().uuid(),
   cliente_id: z.string().uuid().optional(),
@@ -39,13 +55,77 @@ export const createSaleSchema = z.object({
   moneda: currency,
   forma_pago: z.string().trim().min(1).max(120),
   fecha_venta: dateOnly,
-}).strict().refine(
-  (value) => Boolean(value.cliente_id) !== Boolean(value.cliente),
-  {
-    path: ["cliente_id"],
-    message: "Selecciona un cliente existente o registra uno nuevo.",
-  },
-);
+  cuota_inicial: moneyString.nullable().optional(),
+  plazo_anios: financingYears.nullable().optional(),
+}).strict().superRefine((value, ctx) => {
+  if (Boolean(value.cliente_id) === Boolean(value.cliente)) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["cliente_id"],
+      message: "Selecciona un cliente existente o registra uno nuevo.",
+    });
+  }
+
+  if (value.tipo === "contado") {
+    if (value.cuota_inicial != null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["cuota_inicial"],
+        message: "Las ventas al contado no llevan cuota inicial.",
+      });
+    }
+    if (value.plazo_anios != null) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["plazo_anios"],
+        message: "Las ventas al contado no llevan plazo en años.",
+      });
+    }
+    return;
+  }
+
+  if (value.plazo_anios == null) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["plazo_anios"],
+      message: "Indica el plazo en años para la venta a cuotas.",
+    });
+  }
+
+  const priceCents = parseMoneyToCents(value.precio_final);
+  const initialCents = parseMoneyToCents(value.cuota_inicial ?? "0");
+  if (priceCents != null && initialCents != null && initialCents >= priceCents) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["cuota_inicial"],
+      message: "La cuota inicial debe ser menor que el precio final.",
+    });
+  } else if (value.plazo_anios != null) {
+    const plan = calculateFinancingPlan({
+      precio_final: value.precio_final,
+      cuota_inicial: value.cuota_inicial ?? "0",
+      plazo_anios: value.plazo_anios,
+    });
+    if (!plan) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["plazo_anios"],
+        message: "El saldo a financiar dividido entre las cuotas debe ser mayor a cero.",
+      });
+    }
+  }
+}).transform((value) => {
+  if (value.tipo === "contado") {
+    const rest = { ...value };
+    delete rest.cuota_inicial;
+    delete rest.plazo_anios;
+    return rest;
+  }
+  return {
+    ...value,
+    cuota_inicial: value.cuota_inicial ?? "0.00",
+  };
+});
 
 const legalUrbanizationText = (max) => z.string().trim().min(1).max(max);
 const legalUrbanizationArea = z.union([

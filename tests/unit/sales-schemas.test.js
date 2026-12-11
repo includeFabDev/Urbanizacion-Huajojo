@@ -9,12 +9,14 @@ const lotId = "8f83a783-b74d-4425-b8e9-75f44303bf2f";
 const customerId = "f1394ac8-0e61-4d15-9b71-c9af8e8f4d28";
 
 describe("contratos de ventas y pagos", () => {
-  it("acepta venta existente sin cambiar precisión monetaria", () => {
+  it("acepta venta a cuotas con plan de financiamiento sin cambiar precisión monetaria", () => {
     const result = createSaleSchema.safeParse({
       lote_id: lotId,
       cliente_id: customerId,
       tipo: "cuotas",
       precio_final: "1234.50",
+      cuota_inicial: "234.50",
+      plazo_anios: 5,
       moneda: "BOB",
       forma_pago: "Acuerdo directo",
       fecha_venta: "2026-11-19",
@@ -22,7 +24,64 @@ describe("contratos de ventas y pagos", () => {
 
     expect(result.success).toBe(true);
     expect(result.data.precio_final).toBe("1234.50");
+    expect(result.data.cuota_inicial).toBe("234.50");
+    expect(result.data.plazo_anios).toBe(5);
     expect(result.data.tipo).toBe("cuotas");
+  });
+
+  it("valida cuota inicial y plazo en años para cuotas y rechaza campos de financiamiento al contado", () => {
+    const base = {
+      lote_id: lotId,
+      cliente_id: customerId,
+      precio_final: "10000.00",
+      moneda: "USD",
+      forma_pago: "Transferencia",
+      fecha_venta: "2026-11-19",
+    };
+
+    expect(createSaleSchema.safeParse({
+      ...base,
+      tipo: "cuotas",
+      plazo_anios: "3",
+    }).data?.cuota_inicial).toBe("0.00");
+
+    expect(createSaleSchema.safeParse({
+      ...base,
+      tipo: "cuotas",
+      cuota_inicial: "0.00",
+    }).success).toBe(false);
+
+    expect(createSaleSchema.safeParse({
+      ...base,
+      tipo: "cuotas",
+      cuota_inicial: "10000.00",
+      plazo_anios: 2,
+    }).success).toBe(false);
+
+    expect(createSaleSchema.safeParse({
+      ...base,
+      tipo: "cuotas",
+      cuota_inicial: "-1.00",
+      plazo_anios: 2,
+    }).success).toBe(false);
+
+    expect(createSaleSchema.safeParse({
+      ...base,
+      tipo: "cuotas",
+      cuota_inicial: "100.00",
+      plazo_anios: 0,
+    }).success).toBe(false);
+
+    expect(createSaleSchema.safeParse({
+      ...base,
+      tipo: "contado",
+      cuota_inicial: "100.00",
+    }).success).toBe(false);
+
+    expect(createSaleSchema.safeParse({
+      ...base,
+      tipo: "contado",
+    }).success).toBe(true);
   });
 
   it("exige elegir exactamente un cliente existente o nuevo", () => {
